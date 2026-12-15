@@ -1,7 +1,20 @@
 {
   "emulators": {
-    "auth": { "port": 9099 },
-    "ui": { "enabled": false },
+    "auth": {
+      "port": 9099
+    },
+    "ui": {
+      "enabled": false
+    },
     "singleProjectMode": true
+  },
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Research Board",
+        "supportEmail": "courseconnect.team@gmail.com"
+      }
+    }
   }
 }

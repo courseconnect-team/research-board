@@ -38,6 +38,8 @@ export ADMIN_EMAIL=you@ufl.edu            # becomes the first admin
 
 ## 1. Firebase project (sign-in)
 
+> **Done on 2026-12-15.** Project `research-board-prod` exists with Email/Password and Google sign-in enabled (deployed from `firebase.json` with `firebase deploy --only auth --project prod`). The web config is in `web/.env.production`. Still to do here: attach billing (item 4).
+
 1. In https://console.firebase.google.com, click **Add project** and create it with the ID `$PROJECT_ID`. Google Analytics isn't needed.
 2. Under **Build → Authentication → Get started → Sign-in method**, enable these two providers:
    - **Email/Password**.
