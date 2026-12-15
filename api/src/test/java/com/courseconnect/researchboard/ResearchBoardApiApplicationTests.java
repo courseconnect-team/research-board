@@ -1,27 +1,21 @@
 package com.courseconnect.researchboard;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
-/** Boots the full app against a real Postgres; needs Docker (skipped without it). */
-@Import(TestcontainersConfiguration.class)
-@SpringBootTest
-@Testcontainers(disabledWithoutDocker = true)
-class ResearchBoardApiApplicationTests {
-
-	@Autowired
-	JdbcTemplate jdbc;
+class ResearchBoardApiApplicationTests extends IntegrationTest {
 
 	@Test
-	void flywayCreatesSchemaAndSeedsDepartments() {
+	void flywayCreatesSchemaAndSeedsDepartments() throws Exception {
 		Integer departments = jdbc.queryForObject("select count(*) from department", Integer.class);
 		assertThat(departments).isEqualTo(10);
+		mvc.perform(get("/api/v1/departments"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.length()").value(10));
 	}
 
 	@Test
@@ -32,4 +26,40 @@ class ResearchBoardApiApplicationTests {
 		assertThat(constraints).isEqualTo(1);
 	}
 
+	@Test
+	void optionsArePublic() throws Exception {
+		mvc.perform(get("/api/v1/meta/options"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.studentLevels.length()").value(5))
+			.andExpect(jsonPath("$.terms.length()").value(6));
+	}
+
+	@Test
+	void requestsWithoutAValidTokenAreRejected() throws Exception {
+		mvc.perform(get("/api/v1/listings")).andExpect(status().isUnauthorized());
+		mvc.perform(get("/api/v1/listings").header("Authorization", "Bearer not-a-real-token"))
+			.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void firstSignInCreatesAStudent() throws Exception {
+		TestUser user = student();
+		getAs(user, "/api/v1/me")
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.email").value(user.email()))
+			.andExpect(jsonPath("$.role").value("STUDENT"))
+			.andExpect(jsonPath("$.firstName").value("Test"));
+	}
+
+	@Test
+	void bootstrapAdminNeedsAVerifiedEmail() throws Exception {
+		String uid = "uid-bootstrap";
+		TestUser unverified = new TestUser(uid, BOOTSTRAP_ADMIN,
+				TestAuthConfiguration.token(uid, BOOTSTRAP_ADMIN, false, "Boot Admin"));
+		getAs(unverified, "/api/v1/me").andExpect(jsonPath("$.role").value("STUDENT"));
+
+		TestUser verified = new TestUser(uid, BOOTSTRAP_ADMIN,
+				TestAuthConfiguration.token(uid, BOOTSTRAP_ADMIN, true, "Boot Admin"));
+		getAs(verified, "/api/v1/me").andExpect(jsonPath("$.role").value("ADMIN"));
+	}
 }

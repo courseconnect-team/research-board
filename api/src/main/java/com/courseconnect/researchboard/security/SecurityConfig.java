@@ -28,7 +28,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+	SecurityFilterChain securityFilterChain(HttpSecurity http,
+			FirebaseJwtAuthenticationConverter authenticationConverter) throws Exception {
 		http
 			.csrf(AbstractHttpConfigurer::disable) // bearer tokens, no cookies
 			.cors(Customizer.withDefaults())
@@ -38,7 +39,7 @@ public class SecurityConfig {
 				.requestMatchers("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/v1/departments", "/api/v1/meta/**").permitAll()
 				.anyRequest().authenticated())
-			.oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()));
+			.oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(authenticationConverter)));
 		return http.build();
 	}
 

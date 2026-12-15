@@ -9,6 +9,10 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate # Flyway owns the schema
+    properties:
+      hibernate:
+        # Loads lazy collections (terms, levels, faculty) for a whole page at once.
+        default_batch_fetch_size: 100
   flyway:
     locations: classpath:db/migration
   mail:
@@ -36,6 +40,9 @@ app:
     from: ${MAIL_FROM:no-reply@research-board.local}
 
 management:
+  health:
+    mail:
+      enabled: false # email is best-effort; an SMTP outage mustn't fail health checks
   endpoints:
     web:
       exposure:

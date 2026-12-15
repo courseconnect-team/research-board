@@ -13,11 +13,22 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-/** Runs without Docker or a database: only the web/security layer is loaded. */
-@WebMvcTest
-@Import(SecurityConfig.class)
+/** Runs without a database: only the web/security layer and a stub controller. */
+@WebMvcTest(controllers = SecurityConfigTest.PingController.class)
+@Import({ SecurityConfig.class, SecurityConfigTest.PingController.class })
 class SecurityConfigTest {
+
+	@RestController
+	static class PingController {
+
+		@GetMapping("/api/v1/ping")
+		String ping() {
+			return "pong";
+		}
+	}
 
 	@Autowired
 	MockMvc mvc;
@@ -25,26 +36,28 @@ class SecurityConfigTest {
 	@MockitoBean
 	JwtDecoder jwtDecoder;
 
+	@MockitoBean
+	FirebaseJwtAuthenticationConverter authenticationConverter;
+
 	@Test
 	void apiRequiresABearerToken() throws Exception {
-		mvc.perform(get("/api/v1/listings")).andExpect(status().isUnauthorized());
+		mvc.perform(get("/api/v1/ping")).andExpect(status().isUnauthorized());
 	}
 
 	@Test
-	void authenticatedRequestsGetPastSecurity() throws Exception {
-		// No controller exists yet, so getting past the filter chain means 404, not 401.
-		mvc.perform(get("/api/v1/listings").with(jwt())).andExpect(status().isNotFound());
+	void authenticatedRequestsGetThrough() throws Exception {
+		mvc.perform(get("/api/v1/ping").with(jwt())).andExpect(status().isOk());
 	}
 
 	@Test
 	void corsAllowsOnlyTheWebOrigin() throws Exception {
-		mvc.perform(options("/api/v1/listings")
+		mvc.perform(options("/api/v1/ping")
 				.header("Origin", "http://localhost:3000")
 				.header("Access-Control-Request-Method", "GET"))
 			.andExpect(status().isOk())
 			.andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"));
 
-		mvc.perform(options("/api/v1/listings")
+		mvc.perform(options("/api/v1/ping")
 				.header("Origin", "https://evil.example")
 				.header("Access-Control-Request-Method", "GET"))
 			.andExpect(status().isForbidden());
