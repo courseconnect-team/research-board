@@ -45,9 +45,6 @@ public class Listing {
 	@JoinColumn(name = "department_id")
 	private Department department;
 
-	@Column(name = "image_url")
-	private String imageUrl;
-
 	@Column(name = "nature_of_job")
 	private String natureOfJob;
 
@@ -152,14 +149,6 @@ public class Listing {
 
 	public void setDepartment(Department department) {
 		this.department = department;
-	}
-
-	public String getImageUrl() {
-		return imageUrl;
-	}
-
-	public void setImageUrl(String imageUrl) {
-		this.imageUrl = imageUrl;
 	}
 
 	public String getNatureOfJob() {

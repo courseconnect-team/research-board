@@ -22,7 +22,8 @@ public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpec
 	}
 
 	/** Filters for GET /listings; every argument is optional. */
-	static Specification<Listing> search(String departmentId, String level, String term, String q) {
+	static Specification<Listing> search(String departmentId, String level, String term, String q,
+			UUID managedBy) {
 		return (root, query, cb) -> {
 			var predicates = new java.util.ArrayList<jakarta.persistence.criteria.Predicate>();
 			predicates.add(cb.isNull(root.get("deletedAt")));
@@ -39,6 +40,15 @@ public interface ListingRepository extends JpaRepository<Listing, UUID>, JpaSpec
 			if (term != null) {
 				Join<Listing, String> terms = root.join("terms");
 				predicates.add(cb.equal(terms, term));
+			}
+			if (managedBy != null) {
+				// Owner, or listed as co-faculty (a subquery, so no duplicate rows).
+				var sub = query.subquery(Integer.class);
+				var other = sub.from(Listing.class);
+				var member = other.join("facultyMembers");
+				sub.select(cb.literal(1))
+					.where(cb.equal(other, root), cb.equal(member.get("id"), managedBy));
+				predicates.add(cb.or(cb.equal(root.get("owner").get("id"), managedBy), cb.exists(sub)));
 			}
 			if (q != null) {
 				String pattern = "%" + q.toLowerCase().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

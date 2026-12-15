@@ -61,6 +61,24 @@ class ListingApiTests extends IntegrationTest {
 	}
 
 	@Test
+	void mineReturnsOwnedAndCoManagedListingsOnly() throws Exception {
+		TestUser owner = faculty();
+		TestUser coFaculty = faculty();
+		String owned = createListing(owner);
+		String shared = createListing(faculty(), listingJson("Shared", List.of("Senior"), List.of("Fall 2027"),
+				LocalDate.now().plusDays(10), List.of(owner.email(), coFaculty.email())));
+		createListing(faculty()); // someone else's
+
+		var mine = getAs(owner, "/api/v1/listings?mine=true&size=100").andExpect(status().isOk());
+		assertThat((Integer) json(mine, "$.totalElements")).isEqualTo(2);
+		assertThat(json(mine, "$.items[*].id").toString()).contains(owned).contains(shared);
+
+		var theirs = getAs(coFaculty, "/api/v1/listings?mine=true&size=100");
+		assertThat((Integer) json(theirs, "$.totalElements")).isEqualTo(1);
+		assertThat(json(theirs, "$.items[*].id").toString()).contains(shared);
+	}
+
+	@Test
 	void onlyTheListingsFacultyCanEditIt() throws Exception {
 		TestUser owner = faculty();
 		TestUser coFaculty = faculty();

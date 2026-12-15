@@ -43,9 +43,11 @@ public class ListingController {
 	PageResponse<ListingResponse> search(@AuthenticationPrincipal CurrentUser me,
 			@RequestParam(required = false) String department, @RequestParam(required = false) String level,
 			@RequestParam(required = false) String term, @RequestParam(required = false) String q,
+			/** Only listings the caller owns or co-manages (the faculty "Manage" page). */
+			@RequestParam(defaultValue = "false") boolean mine,
 			@RequestParam(defaultValue = "0") @Min(0) int page,
 			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-		return service.search(me, department, level, term, q,
+		return service.search(me, department, level, term, q, mine,
 				PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")));
 	}
 

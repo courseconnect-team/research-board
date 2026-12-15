@@ -69,7 +69,6 @@ CREATE TABLE listing (
     title                    text NOT NULL,
     description              text NOT NULL,
     department_id            text NOT NULL REFERENCES department (id),
-    image_url                text,
     nature_of_job            text,
     compensation             text,
     faculty_contact          text,

@@ -29,7 +29,6 @@ public final class ListingDtos {
 			@NotBlank(message = "Title is required.") @Size(max = 200) String title,
 			@NotBlank(message = "Description is required.") @Size(max = 10000) String description,
 			@NotBlank(message = "Select a department.") String departmentId,
-			@Size(max = 2000) @Pattern(regexp = URL_REGEX, message = "Enter a full http(s) URL.") String imageUrl,
 			@NotBlank(message = "Select the nature of the job.") String natureOfJob,
 			@NotBlank(message = "Compensation is required.") @Size(max = 200) String compensation,
 			@NotBlank(message = "Faculty contact is required.") @Size(max = 200) String facultyContact,
@@ -60,7 +59,7 @@ public final class ListingDtos {
 	}
 
 	public record ListingResponse(UUID id, String title, String description, DepartmentRef department,
-			String imageUrl, String natureOfJob, String compensation, String facultyContact,
+			String natureOfJob, String compensation, String facultyContact,
 			String phdStudentContact, LocalDate applicationDeadline, String hoursPerWeek, String prerequisites,
 			List<String> terms, List<String> studentLevels, String applicationRequirements, String website,
 			UserRef owner, List<UserRef> facultyMembers, long applicationCount, MyApplicationRef myApplication,
@@ -69,7 +68,7 @@ public final class ListingDtos {
 		static ListingResponse of(Listing l, long applicationCount, MyApplicationRef mine, boolean canManage) {
 			var d = l.getDepartment();
 			return new ListingResponse(l.getId(), l.getTitle(), l.getDescription(),
-					new DepartmentRef(d.getId(), d.getCode(), d.getFullName()), l.getImageUrl(), l.getNatureOfJob(),
+					new DepartmentRef(d.getId(), d.getCode(), d.getFullName()), l.getNatureOfJob(),
 					l.getCompensation(), l.getFacultyContact(), l.getPhdStudentContact(), l.getApplicationDeadline(),
 					l.getHoursPerWeek(), l.getPrerequisites(), l.getTerms().stream().sorted(TERM_ORDER).toList(),
 					l.getStudentLevels().stream()

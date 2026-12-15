@@ -51,10 +51,10 @@ public class ListingService {
 	 */
 	@Transactional(readOnly = true)
 	public PageResponse<ListingResponse> search(CurrentUser me, String departmentId, String level, String term,
-			String q, Pageable pageable) {
+			String q, boolean mine, Pageable pageable) {
 		Page<Listing> page = listings.findAll(
 				ListingRepository.search(blankToNull(departmentId), blankToNull(level), blankToNull(term),
-						blankToNull(q)),
+						blankToNull(q), mine ? me.id() : null),
 				pageable);
 		List<UUID> ids = page.getContent().stream().map(Listing::getId).toList();
 		if (ids.isEmpty()) {
@@ -63,11 +63,11 @@ public class ListingService {
 
 		Map<UUID, Long> counts = applications.countByListingIds(ids).stream()
 			.collect(Collectors.toMap(ListingCount::getListingId, ListingCount::getCount));
-		Map<UUID, Application> mine = applications.findMine(me.id(), ids).stream()
+		Map<UUID, Application> myApplications = applications.findMine(me.id(), ids).stream()
 			.collect(Collectors.toMap(a -> a.getListing().getId(), Function.identity()));
 
 		return PageResponse.of(page, page.getContent().stream()
-			.map(l -> toResponse(l, me, counts.getOrDefault(l.getId(), 0L), mine.get(l.getId())))
+			.map(l -> toResponse(l, me, counts.getOrDefault(l.getId(), 0L), myApplications.get(l.getId())))
 			.toList());
 	}
 
@@ -132,7 +132,6 @@ public class ListingService {
 		l.setTitle(req.title().trim());
 		l.setDescription(req.description().trim());
 		l.setDepartment(departments.require(req.departmentId()));
-		l.setImageUrl(trimToNull(req.imageUrl()));
 		l.setNatureOfJob(req.natureOfJob());
 		l.setCompensation(req.compensation().trim());
 		l.setFacultyContact(req.facultyContact().trim());
