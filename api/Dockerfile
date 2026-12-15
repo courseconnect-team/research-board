@@ -11,7 +11,7 @@ RUN ./gradlew bootJar --no-daemon -q
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 RUN useradd --system --uid 1001 app
-COPY --from=build /src/build/libs/*-SNAPSHOT.jar app.jar
+COPY --from=build /src/build/libs/*.jar app.jar
 USER app
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

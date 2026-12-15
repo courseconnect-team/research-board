@@ -29,6 +29,8 @@ dependencies {
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0")
 	implementation("org.flywaydb:flyway-database-postgresql")
 	runtimeOnly("org.postgresql:postgresql")
+	// Lets Cloud Run reach Cloud SQL over IAM, with no public IP or allowlist (see docs/launch.md).
+	runtimeOnly("com.google.cloud.sql:postgres-socket-factory:1.31.3")
 	testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server-test")
@@ -43,6 +45,11 @@ dependencies {
 	testImplementation("com.icegreen:greenmail-junit5:2.1.18")
 	testImplementation("org.awaitility:awaitility")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// Only the executable Spring Boot jar; the Dockerfile copies build/libs/*.jar.
+tasks.jar {
+	enabled = false
 }
 
 tasks.withType<Test> {
