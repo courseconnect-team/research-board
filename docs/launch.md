@@ -57,6 +57,8 @@ gcloud services enable run.googleapis.com sqladmin.googleapis.com \
 
 ## 2. Database (Cloud SQL)
 
+> **Done on 2026-12-15.** Instance `research-board-db` (Postgres 16, `db-f1-micro`, us-east1, daily backups at 07:00 UTC), database and user `research_board`, secrets `db-password` and `smtp-password` (CourseConnect's Gmail app password, shared on purpose).
+
 ```bash
 gcloud sql instances create research-board-db \
   --database-version=POSTGRES_16 --edition=ENTERPRISE --tier=db-f1-micro \
@@ -96,6 +98,8 @@ Any other SMTP provider works the same way: change `SMTP_HOST`, `SMTP_PORT` and 
 
 ## 4. API (Cloud Run)
 
+> **Done on 2026-12-15.** Live at `https://research-board-api-11895226768.us-east1.run.app`, with `BOOTSTRAP_ADMIN_EMAIL=cbobda@ece.ufl.edu` and mail from `courseconnect.team@gmail.com`. CORS is still the placeholder until step 6.
+
 Create an identity for the API that can only reach the database and read its two secrets:
 
 ```bash
@@ -113,7 +117,7 @@ done
 Deploy the API. Cloud Build builds `api/Dockerfile`, so you don't need Docker locally:
 
 ```bash
-INSTANCE=$PROJECT_ID:$REGION:research-board-db
+INSTANCE=${PROJECT_ID}:${REGION}:research-board-db   # braces matter in zsh: $VAR:u means "uppercase"
 
 gcloud run deploy research-board-api \
   --source api --region $REGION \
@@ -153,6 +157,8 @@ curl -i $API_URL/api/v1/listings       # 401: needs a token
 If health isn't UP, read the logs: `gcloud run services logs read research-board-api --region $REGION --limit 100`.
 
 ## 5. Web (Vercel)
+
+> All five `NEXT_PUBLIC_*` values are already committed in `web/.env.production`, which Next.js reads in production builds. Vercel needs no environment variables; only set them there to override.
 
 1. In Vercel, choose **Add New → Project** and import `courseconnect-team/research-board`.
 2. Set **Root Directory** to `web`. The framework is detected as Next.js; keep the default build settings.
