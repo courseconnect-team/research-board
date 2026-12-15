@@ -1,0 +1,51 @@
+# Local stack: Postgres + Mailpit (catches outgoing email) + API + web.
+#   cp .env.example .env   # fill in the Firebase values
+#   docker compose up --build
+# Web: http://localhost:3000  API: http://localhost:8080/swagger-ui.html  Mail: http://localhost:8025
+services:
+  db:
+    image: postgres:16-alpine # keep in step with api TestcontainersConfiguration
+    environment:
+      POSTGRES_DB: research_board
+      POSTGRES_USER: research_board
+      POSTGRES_PASSWORD: research_board
+    ports: ["5432:5432"]
+    volumes: [db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U research_board -d research_board"]
+      interval: 5s
+      retries: 10
+
+  mail:
+    image: axllent/mailpit
+    ports: ["1025:1025", "8025:8025"]
+
+  api:
+    build: ./api
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/research_board
+      DB_USERNAME: research_board
+      DB_PASSWORD: research_board
+      SMTP_HOST: mail
+      SMTP_PORT: 1025
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-research-board-dev}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      CORS_ALLOWED_ORIGINS: http://localhost:3000
+    ports: ["8080:8080"]
+
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_FIREBASE_API_KEY: ${NEXT_PUBLIC_FIREBASE_API_KEY:-}
+        NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:-}
+        NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-research-board-dev}
+        NEXT_PUBLIC_FIREBASE_APP_ID: ${NEXT_PUBLIC_FIREBASE_APP_ID:-}
+        NEXT_PUBLIC_API_URL: http://localhost:8080/api/v1
+    depends_on: [api]
+    ports: ["3000:3000"]
+
+volumes:
+  db-data:

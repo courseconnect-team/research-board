@@ -1,0 +1,46 @@
+spring:
+  application:
+    name: research-board-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/research_board}
+    username: ${DB_USERNAME:research_board}
+    password: ${DB_PASSWORD:research_board}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate # Flyway owns the schema
+  flyway:
+    locations: classpath:db/migration
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Firebase ID tokens from the research board's own Firebase project.
+          # Tokens from any other project (e.g. CourseConnect) fail the
+          # issuer/audience checks and are rejected with 401.
+          issuer-uri: https://securetoken.google.com/${FIREBASE_PROJECT_ID:research-board-dev}
+          jwk-set-uri: https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com
+          audiences: ${FIREBASE_PROJECT_ID:research-board-dev}
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  # The account signing in with this email is made ADMIN on first login.
+  bootstrap-admin-email: ${BOOTSTRAP_ADMIN_EMAIL:}
+  mail:
+    from: ${MAIL_FROM:no-reply@research-board.local}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
