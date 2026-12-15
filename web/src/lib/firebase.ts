@@ -1,5 +1,5 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
-import { Auth, getAuth } from 'firebase/auth';
+import { Auth, connectAuthEmulator, getAuth } from 'firebase/auth';
 
 /**
  * The research board's own Firebase project, used for Auth only.
@@ -25,6 +25,11 @@ export function getClientAuth(): Auth {
   if (!cachedAuth) {
     const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
     cachedAuth = getAuth(app);
+    // Local dev and e2e: e.g. NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+    const emulatorHost = process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST;
+    if (emulatorHost) {
+      connectAuthEmulator(cachedAuth, `http://${emulatorHost}`, { disableWarnings: true });
+    }
   }
   return cachedAuth;
 }

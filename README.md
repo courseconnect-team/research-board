@@ -50,9 +50,29 @@ cd web && cp .env.example .env.local && npm install && npm run dev   # web on :3
 
 If your default `java` is older than 17, point Gradle at JDK 21: `JAVA_HOME=/path/to/jdk-21 ./gradlew ...`.
 
+## Running locally without a Firebase project
+
+The Firebase Auth emulator stands in for Firebase. It uses the `demo-research-board` project, and Firebase reserves `demo-` ids for emulator-only use:
+
+```bash
+firebase emulators:start --only auth                      # from the repo root
+cd api && FIREBASE_PROJECT_ID=demo-research-board BOOTSTRAP_ADMIN_EMAIL=admin@test.edu \
+  ./gradlew bootTestRun --args='--spring.profiles.active=emulator'
+cd web && NEXT_PUBLIC_FIREBASE_API_KEY=fake-api-key NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-research-board \
+  NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 npm run dev
+```
+
+The API's `emulator` profile accepts the emulator's unsigned tokens. It refuses to start with any project id that doesn't begin with `demo-`, so it can't be turned on against real users.
+
 ## Tests
 
 ```bash
-cd api && ./gradlew test   # real Postgres: Testcontainers with Docker, embedded Postgres binaries without
+cd api && ./gradlew test         # real Postgres: Testcontainers with Docker, embedded Postgres binaries without
 cd web && npm run build
+cd web && npx playwright test    # e2e: starts the emulator, API and web app (or reuses running ones)
 ```
+
+The end-to-end tests cover:
+- a student searching, applying once and tracking the application;
+- a faculty sign-up waiting for admin approval, then posting a position and approving an applicant;
+- a denied faculty request showing its reason and being sent again.
