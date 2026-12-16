@@ -75,7 +75,7 @@ function SignInForm() {
             error={!!errors.password}
             helperText={errors.password?.message}
           />
-          <Box sx={{ textAlign: 'right', mt: '-4px !important' }}>
+          <Box sx={{ textAlign: 'right' }}>
             <MuiLink component="button" type="button" variant="body2" onClick={onForgot}>
               Forgot password?
             </MuiLink>

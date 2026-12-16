@@ -56,6 +56,14 @@ If your default `java` is older than 17, point Gradle at JDK 21: `JAVA_HOME=/pat
 
 ## Running locally without a Firebase project
 
+The quickest way is one command from the repo root, which starts all three pieces below and stops them on Ctrl+C:
+
+```bash
+./dev.sh
+```
+
+To start them yourself instead:
+
 The Firebase Auth emulator stands in for Firebase. It uses the `demo-research-board` project, and Firebase reserves `demo-` ids for emulator-only use:
 
 ```bash
