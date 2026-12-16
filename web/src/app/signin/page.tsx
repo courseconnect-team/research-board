@@ -4,9 +4,9 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
-import { Alert, Box, Button, Divider, Link as MuiLink, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Link as MuiLink, Stack, TextField, Typography } from '@mui/material';
 import { useAuth } from '@/auth/AuthContext';
-import { authErrorMessage, resetPassword, signIn, signInWithGoogle } from '@/auth/actions';
+import { authErrorMessage, resetPassword, signIn } from '@/auth/actions';
 import AuthCard from '@/components/AuthCard';
 
 type Values = { email: string; password: string };
@@ -37,15 +37,6 @@ function SignInForm() {
       setError(authErrorMessage(err));
     }
   });
-
-  const onGoogle = async () => {
-    setError('');
-    try {
-      await signInWithGoogle();
-    } catch (err) {
-      setError(authErrorMessage(err));
-    }
-  };
 
   const onForgot = async () => {
     const email = form.getValues('email');
@@ -91,10 +82,6 @@ function SignInForm() {
           </Box>
           <Button type="submit" variant="contained" size="large" disabled={isSubmitting}>
             {isSubmitting ? 'Signing in…' : 'Sign in'}
-          </Button>
-          <Divider>or</Divider>
-          <Button variant="outlined" size="large" onClick={onGoogle}>
-            Continue with Google
           </Button>
           <Typography variant="body2" sx={{ textAlign: 'center' }}>
             New here?{' '}

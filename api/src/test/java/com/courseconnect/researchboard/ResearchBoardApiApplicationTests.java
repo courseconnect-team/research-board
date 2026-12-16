@@ -55,7 +55,7 @@ class ResearchBoardApiApplicationTests extends IntegrationTest {
 	void bootstrapAdminNeedsAVerifiedEmail() throws Exception {
 		String uid = "uid-bootstrap";
 		TestUser unverified = new TestUser(uid, BOOTSTRAP_ADMIN,
-				TestAuthConfiguration.token(uid, BOOTSTRAP_ADMIN, false, "Boot Admin"));
+				TestAuthConfiguration.token(uid, BOOTSTRAP_ADMIN, 	false, "Boot Admin"));
 		getAs(unverified, "/api/v1/me").andExpect(jsonPath("$.role").value("STUDENT"));
 
 		TestUser verified = new TestUser(uid, BOOTSTRAP_ADMIN,

@@ -38,12 +38,10 @@ export ADMIN_EMAIL=you@ufl.edu            # becomes the first admin
 
 ## 1. Firebase project (sign-in)
 
-> **Done on 2026-12-15.** Project `research-board-prod` exists with Email/Password and Google sign-in enabled (deployed from `firebase.json` with `firebase deploy --only auth --project prod`). The web config is in `web/.env.production`. Still to do here: attach billing (item 4).
+> **Done on 2026-12-15.** Project `research-board-prod` exists with Email/Password sign-in enabled (deployed from `firebase.json` with `firebase deploy --only auth --project prod`). Google sign-in was turned off on 2026-12-15; the site only offers email and password. The web config is in `web/.env.production`. Still to do here: attach billing (item 4).
 
 1. In https://console.firebase.google.com, click **Add project** and create it with the ID `$PROJECT_ID`. Google Analytics isn't needed.
-2. Under **Build → Authentication → Get started → Sign-in method**, enable these two providers:
-   - **Email/Password**.
-   - **Google**. It asks for a support email.
+2. Under **Build → Authentication → Get started → Sign-in method**, enable **Email/Password**. Leave Google off; the site doesn't offer it.
 3. Under **Project settings → General → Your apps**, add a **Web app**. Copy its config values: `apiKey`, `authDomain`, `projectId` and `appId`. They go into Vercel in step 5. These values are public by design; they identify the project but don't grant access to anything.
 4. Under **Project settings → Usage and billing**, attach a billing account. Cloud SQL needs one.
 
@@ -190,7 +188,7 @@ gcloud run services update research-board-api --region $REGION \
 To allow more than one origin later, such as a custom domain, change the list separator, because commas split variables in `gcloud`:
 `--update-env-vars "^@^CORS_ALLOWED_ORIGINS=https://a.example,https://b.example"`.
 
-Then, in the Firebase console, go to **Authentication → Settings → Authorized domains** and add the Vercel domain without `https://`. Without it, Google sign-in fails with `auth/unauthorized-domain`.
+Then, in the Firebase console, go to **Authentication → Settings → Authorized domains** and add the Vercel domain without `https://`. Without it, Firebase rejects some sign-in flows from the site with `auth/unauthorized-domain`.
 
 A **custom domain** is optional. Add it in Vercel, then add it to both the CORS list and Firebase's authorized domains.
 
@@ -198,8 +196,7 @@ A **custom domain** is optional. Add it in Vercel, then add it to both the CORS 
 
 The account with `BOOTSTRAP_ADMIN_EMAIL` becomes ADMIN the first time it signs in, but **only with a verified email**. That stops anyone else from signing up with the same address.
 
-- **Easiest:** on the site, click **Continue with Google** using that account. Google accounts are already verified.
-- **With a password:** sign up on the site, click the link in the verification email, then **sign out and back in**. That refreshes the token, so it carries the verified flag.
+Sign up on the site with that email and a password, click the link in the verification email, then **sign out and back in**. That refreshes the token, so it carries the verified flag.
 
 Check it worked: the nav shows an **Admin** link. Other admins can then be promoted under **Admin → Users**.
 
@@ -259,7 +256,7 @@ The old Firestore research data stays where it is. Nothing is migrated.
 |---|---|
 | Every API call is 401 | `FIREBASE_PROJECT_ID` doesn't match the project the web app signs into. |
 | The browser console shows a CORS error | `CORS_ALLOWED_ORIGINS` doesn't exactly match the web origin: scheme, host, and no trailing slash. |
-| `auth/unauthorized-domain` on Google sign-in | The domain is missing from Firebase's authorized domains. |
+| `auth/unauthorized-domain` when signing in | The domain is missing from Firebase's authorized domains. |
 | The API won't start and the logs mention Cloud SQL | The service account lacks `roles/cloudsql.client`, or the instance name in `DB_URL` is wrong. |
 | "Too many connections" in the logs | Lower `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE` or `--max-instances`, or move to a larger tier. |
 | Emails don't arrive | `Failed to send` in the logs. Check `SMTP_*` and `MAIL_FROM`; Gmail requires `MAIL_FROM` to be the sending account. |

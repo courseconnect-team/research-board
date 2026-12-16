@@ -10,11 +10,7 @@
   },
   "auth": {
     "providers": {
-      "emailPassword": true,
-      "googleSignIn": {
-        "oAuthBrandDisplayName": "Research Board",
-        "supportEmail": "courseconnect.team@gmail.com"
-      }
+      "emailPassword": true
     }
   }
 }

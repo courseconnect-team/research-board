@@ -1,10 +1,8 @@
 import {
   createUserWithEmailAndPassword,
-  GoogleAuthProvider,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
-  signInWithPopup,
   signOut as firebaseSignOut,
   updateProfile,
 } from 'firebase/auth';
@@ -15,13 +13,6 @@ import type { FacultyRequestInput } from '@/api/types';
 
 export async function signIn(email: string, password: string) {
   await signInWithEmailAndPassword(getClientAuth(), email.trim(), password);
-}
-
-export async function signInWithGoogle() {
-  const provider = new GoogleAuthProvider();
-  // A hint for the account picker only; the API decides access, not this.
-  provider.setCustomParameters({ hd: 'ufl.edu' });
-  await signInWithPopup(getClientAuth(), provider);
 }
 
 export type SignUpInput = {
@@ -90,8 +81,6 @@ export function authErrorMessage(err: unknown): string {
         return 'Enter a valid email address.';
       case 'auth/too-many-requests':
         return 'Too many attempts. Wait a moment and try again.';
-      case 'auth/popup-closed-by-user':
-        return 'Sign-in was cancelled.';
       default:
         return err.message;
     }
