@@ -1,16 +1,27 @@
 #!/usr/bin/env bash
-# Runs the whole Research Board locally: Firebase Auth emulator, the API and
-# the website, with their output in this terminal. Ctrl+C stops all three.
+# Runs the Research Board locally: the API and the website, with their output
+# in this terminal. Ctrl+C stops everything.
 #
-#   ./dev.sh
+#   ./dev.sh             API on the shared dev database in Cloud SQL
+#                        (research_board_dev), real Firebase sign-in.
+#   ./dev.sh --emulator  Fully offline: throwaway Postgres (data resets each
+#                        run) and the Firebase Auth emulator.
 #
-# No real Firebase project or database is used: the API runs on a throwaway
-# Postgres (data resets each run) and sign-in goes through the emulator.
+# The dev database is separate from production's (research_board): nothing
+# here reads or writes the live site's data. Local runs send no emails.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ID=demo-research-board
-ADMIN_EMAIL=admin@test.edu
+GCP_PROJECT=research-board-prod
+DB_INSTANCE="$GCP_PROJECT:us-east1:research-board-db"
+
+MODE=cloud
+case "${1:-}" in
+  "") ;;
+  --emulator) MODE=emulator ;;
+  -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) echo "Unknown option: $1 (try --help)" >&2; exit 1 ;;
+esac
 
 red=$'\e[31m'; green=$'\e[32m'; yellow=$'\e[33m'; blue=$'\e[34m'; magenta=$'\e[35m'; bold=$'\e[1m'; reset=$'\e[0m'
 die() { echo "${red}✗ $*${reset}" >&2; exit 1; }
@@ -29,27 +40,26 @@ fi
 export JAVA_HOME
 
 command -v node >/dev/null || die "Node.js not found. Install Node 20 or newer."
-command -v firebase >/dev/null || die "Firebase CLI not found. Install it with: npm i -g firebase-tools"
 
-for port in 9099 8080 3000; do
+if [[ $MODE == cloud ]]; then
+  command -v gcloud >/dev/null || die "gcloud not found. Install it: https://cloud.google.com/sdk/docs/install"
+  # The API's Cloud SQL connector signs in with these credentials.
+  gcloud auth application-default print-access-token >/dev/null 2>&1 \
+    || die "No Google credentials for the database connector. Run:  gcloud auth application-default login"
+  echo "${yellow}• Fetching the dev database password from Secret Manager${reset}"
+  DB_PASSWORD="$(gcloud secrets versions access latest --secret db-password-dev --project "$GCP_PROJECT" 2>/dev/null)" \
+    || die "Couldn't read secret db-password-dev in $GCP_PROJECT. Ask an owner for Secret Manager access."
+  ports=(8080 3000)
+else
+  command -v firebase >/dev/null || die "Firebase CLI not found. Install it with: npm i -g firebase-tools"
+  ports=(9099 8080 3000)
+fi
+
+for port in "${ports[@]}"; do
   if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
     die "Port $port is already in use. Stop whatever is running there (or an earlier ./dev.sh) and try again."
   fi
 done
-
-# --- First-run setup --------------------------------------------------------
-
-if [[ ! -f "$ROOT/web/.env.local" ]]; then
-  echo "${yellow}• Creating web/.env.local (emulator settings)${reset}"
-  cat > "$ROOT/web/.env.local" <<EOF
-NEXT_PUBLIC_FIREBASE_API_KEY=fake-api-key
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=localhost
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=$PROJECT_ID
-NEXT_PUBLIC_FIREBASE_APP_ID=demo
-NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
-NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1
-EOF
-fi
 
 if [[ ! -d "$ROOT/web/node_modules" ]]; then
   echo "${yellow}• Installing web dependencies (first run only)${reset}"
@@ -77,30 +87,67 @@ run() {
   pids+=("$!")
 }
 
-echo "${bold}Starting Research Board locally…${reset}"
-run "auth" "$magenta" "$ROOT" firebase emulators:start --only auth --project "$PROJECT_ID"
-run "api " "$blue" "$ROOT/api" env FIREBASE_PROJECT_ID="$PROJECT_ID" BOOTSTRAP_ADMIN_EMAIL="$ADMIN_EMAIL" \
-  ./gradlew --no-daemon --console=plain bootTestRun --args='--spring.profiles.active=emulator'
-run "web " "$green" "$ROOT/web" npm run dev -- -p 3000
+echo "${bold}Starting Research Board locally ($MODE)…${reset}"
 
-# --- Wait until all three answer ---------------------------------------------
+if [[ $MODE == cloud ]]; then
+  # Real sign-in: the research-board-prod Firebase project (localhost is an
+  # authorized domain). These env vars override anything in web/.env.local.
+  run "api " "$blue" "$ROOT/api" env \
+    DB_URL="jdbc:postgresql:///research_board_dev?cloudSqlInstance=$DB_INSTANCE&socketFactory=com.google.cloud.sql.postgres.SocketFactory" \
+    DB_USERNAME=research_board_dev DB_PASSWORD="$DB_PASSWORD" \
+    SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=3 \
+    FIREBASE_PROJECT_ID="$GCP_PROJECT" \
+    BOOTSTRAP_ADMIN_EMAIL="${DEV_ADMIN_EMAIL:-cbobda@ece.ufl.edu}" \
+    ./gradlew --no-daemon --console=plain bootRun
+  run "web " "$green" "$ROOT/web" env \
+    NEXT_PUBLIC_FIREBASE_API_KEY=AIzaSyB7HQ4eahTxesL3zW9CKR-Fs-6-wAVYJO8 \
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="$GCP_PROJECT.firebaseapp.com" \
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID="$GCP_PROJECT" \
+    NEXT_PUBLIC_FIREBASE_APP_ID=1:11895226768:web:1b21a0926123b2fef2b315 \
+    NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST= \
+    NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1 \
+    npm run dev -- -p 3000
+  checks=(http://localhost:8080/actuator/health http://localhost:3000/signin)
+else
+  run "auth" "$magenta" "$ROOT" firebase emulators:start --only auth --project demo-research-board
+  run "api " "$blue" "$ROOT/api" env FIREBASE_PROJECT_ID=demo-research-board BOOTSTRAP_ADMIN_EMAIL=admin@test.edu \
+    ./gradlew --no-daemon --console=plain bootTestRun --args='--spring.profiles.active=emulator'
+  run "web " "$green" "$ROOT/web" env \
+    NEXT_PUBLIC_FIREBASE_API_KEY=fake-api-key \
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=localhost \
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-research-board \
+    NEXT_PUBLIC_FIREBASE_APP_ID=demo \
+    NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 \
+    NEXT_PUBLIC_API_URL=http://localhost:8080/api/v1 \
+    npm run dev -- -p 3000
+  checks=(http://127.0.0.1:9099/ http://localhost:8080/actuator/health http://localhost:3000/signin)
+fi
+
+# --- Wait until everything answers -------------------------------------------
 
 ready() { curl -sf -o /dev/null --max-time 2 "$1"; }
+all_ready() { for url in "${checks[@]}"; do ready "$url" || return 1; done; }
+
 for _ in $(seq 1 180); do
-  if ready http://127.0.0.1:9099/ && ready http://localhost:8080/actuator/health && ready http://localhost:3000/signin; then
-    cat <<EOF
-
-${bold}${green}✓ Research Board is running${reset}
-  Website   ${bold}http://localhost:3000${reset}
-  API docs  http://localhost:8080/swagger-ui.html
-
-  • Sign up with any made-up email (no real emails are sent).
-  • To be admin: sign up as ${bold}$ADMIN_EMAIL${reset}, open the verification link
-    printed on an ${magenta}[auth]${reset} line, then sign out and back in.
-  • Data resets every time you restart this script.
-  • Press ${bold}Ctrl+C${reset} to stop everything.
-
-EOF
+  if all_ready; then
+    echo
+    echo "${bold}${green}✓ Research Board is running${reset}"
+    echo "  Website   ${bold}http://localhost:3000${reset}"
+    echo "  API docs  http://localhost:8080/swagger-ui.html"
+    echo
+    if [[ $MODE == cloud ]]; then
+      echo "  • Database: ${bold}research_board_dev${reset} in Cloud SQL (shared dev data, not production)."
+      echo "  • Sign-in is real Firebase: use a real email to verify it or reset passwords."
+      echo "  • ${bold}${DEV_ADMIN_EMAIL:-cbobda@ece.ufl.edu}${reset} becomes admin once verified (set DEV_ADMIN_EMAIL to change)."
+      echo "  • Emails the API sends (decisions, faculty requests) are not delivered locally."
+    else
+      echo "  • Sign up with any made-up email (no real emails are sent)."
+      echo "  • To be admin: sign up as ${bold}admin@test.edu${reset}, open the verification link"
+      echo "    printed on an ${magenta}[auth]${reset} line, then sign out and back in."
+      echo "  • Data resets every time you restart this script."
+    fi
+    echo "  • Press ${bold}Ctrl+C${reset} to stop everything."
+    echo
     break
   fi
   for pid in ${pids[@]+"${pids[@]}"}; do kill -0 "$pid" 2>/dev/null || die "A server exited during startup; see its output above."; done

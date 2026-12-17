@@ -29,7 +29,27 @@ All endpoints are under `/api/v1` and need a Firebase ID token (`Authorization: 
 | Faculty approval | `POST/GET /me/faculty-request`, `GET /admin/faculty-requests[?status=]`, `GET /admin/faculty-requests/pending-count`, `POST /admin/faculty-requests/{id}/approve\|deny` |
 | Users (admin) | `GET /admin/users?q=&role=`, `PATCH /admin/users/{id}/role` |
 
-## Local development
+## Running locally
+
+One command from the repo root starts the API and the website, and Ctrl+C stops them:
+
+```bash
+./dev.sh             # shared dev database in Cloud SQL + real Firebase sign-in
+./dev.sh --emulator  # fully offline: throwaway Postgres + Firebase Auth emulator
+```
+
+**Default (`./dev.sh`).** The API connects to `research_board_dev`, a separate database on the same Cloud SQL server as production. Production's database (`research_board`) is never touched, and local runs send no emails. Sign-in uses the real `research-board-prod` Firebase project, so use a real email if you need to verify it or reset a password. One-time setup:
+
+```bash
+gcloud auth login                       # if you haven't already
+gcloud auth application-default login   # lets the API's Cloud SQL connector use your Google account
+```
+
+Your Google account needs the Cloud SQL Client and Secret Manager Secret Accessor roles in `research-board-prod` (project owners already have them). `DEV_ADMIN_EMAIL=you@ufl.edu ./dev.sh` makes that account admin in the dev database once its email is verified.
+
+**Offline (`./dev.sh --emulator`).** No Google account needed. The API starts a throwaway Postgres (data resets each run) and accepts the emulator's test logins. The emulator profile refuses to start unless the project id begins with `demo-`, so it can't be turned on against real users. To be admin, sign up as `admin@test.edu`, open the verification link the emulator prints, then sign out and back in.
+
+### With Docker Compose instead
 
 Requires JDK 21, Node 20 and Docker.
 
@@ -53,28 +73,6 @@ cd web && cp .env.example .env.local && npm install && npm run dev   # web on :3
 ```
 
 If your default `java` is older than 17, point Gradle at JDK 21: `JAVA_HOME=/path/to/jdk-21 ./gradlew ...`.
-
-## Running locally without a Firebase project
-
-The quickest way is one command from the repo root, which starts all three pieces below and stops them on Ctrl+C:
-
-```bash
-./dev.sh
-```
-
-To start them yourself instead:
-
-The Firebase Auth emulator stands in for Firebase. It uses the `demo-research-board` project, and Firebase reserves `demo-` ids for emulator-only use:
-
-```bash
-firebase emulators:start --only auth                      # from the repo root
-cd api && FIREBASE_PROJECT_ID=demo-research-board BOOTSTRAP_ADMIN_EMAIL=admin@test.edu \
-  ./gradlew bootTestRun --args='--spring.profiles.active=emulator'
-cd web && NEXT_PUBLIC_FIREBASE_API_KEY=fake-api-key NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-research-board \
-  NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 npm run dev
-```
-
-The API's `emulator` profile accepts the emulator's unsigned tokens. It refuses to start with any project id that doesn't begin with `demo-`, so it can't be turned on against real users.
 
 ## Tests
 

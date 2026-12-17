@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { card, createListingViaApi, fillApplication, selectOption, signUpViaUi, uniqueEmail } from './helpers';
+import { ADMIN_EMAIL } from '../playwright.config';
+import { adminToken, card, createListingViaApi, fillApplication, selectOption, signUpViaUi, uniqueEmail } from './helpers';
 
 test('signed-out visitors are sent to sign in', async ({ page }) => {
   await page.goto('/my-applications');
@@ -53,4 +54,24 @@ test('a student finds a position, applies once, and tracks it', async ({ page })
   await expect(page.getByRole('link', { name: 'Manage' })).toHaveCount(0);
   await page.goto('/manage');
   await expect(page.getByText("Your account doesn't have access to this page.")).toBeVisible();
+});
+
+test('forgot password swaps in a reset form and back', async ({ page }) => {
+  await adminToken(); // an account that exists, so the emulator accepts the reset
+  await page.goto('/signin');
+  await page.getByLabel('Email').fill(ADMIN_EMAIL);
+  await page.getByRole('button', { name: 'Forgot password?' }).click();
+
+  // Only the email is asked for, carried over from the sign-in form.
+  await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
+  await expect(page.getByLabel('Password')).toHaveCount(0);
+  await expect(page.getByLabel('Email')).toHaveValue(ADMIN_EMAIL);
+
+  await page.getByRole('button', { name: 'Send reset link' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await expect(page.getByText(ADMIN_EMAIL)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Back to sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByLabel('Email')).toHaveValue(ADMIN_EMAIL);
 });

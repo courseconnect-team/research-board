@@ -6,8 +6,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { Alert, Box, Button, Link as MuiLink, Stack, TextField, Typography } from '@mui/material';
 import { useAuth } from '@/auth/AuthContext';
-import { authErrorMessage, resetPassword, signIn } from '@/auth/actions';
+import { authErrorMessage, signIn } from '@/auth/actions';
 import AuthCard from '@/components/AuthCard';
+import ForgotPasswordForm from '@/components/ForgotPasswordForm';
 
 type Values = { email: string; password: string };
 
@@ -21,7 +22,7 @@ function SignInForm() {
   const router = useRouter();
   const next = safeNext(useSearchParams().get('next'));
   const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
+  const [forgot, setForgot] = useState(false);
   const form = useForm<Values>({ defaultValues: { email: '', password: '' } });
   const { errors, isSubmitting } = form.formState;
 
@@ -38,27 +39,23 @@ function SignInForm() {
     }
   });
 
-  const onForgot = async () => {
-    const email = form.getValues('email');
-    setError('');
-    if (!email.trim()) {
-      form.setError('email', { message: 'Enter your email first.' });
-      return;
-    }
-    try {
-      await resetPassword(email);
-      setInfo('If an account exists for that email, a reset link is on its way.');
-    } catch (err) {
-      setError(authErrorMessage(err));
-    }
-  };
+  if (forgot) {
+    return (
+      <ForgotPasswordForm
+        initialEmail={form.getValues('email')}
+        onBack={(email) => {
+          form.setValue('email', email);
+          setForgot(false);
+        }}
+      />
+    );
+  }
 
   return (
     <AuthCard title="Sign in" subtitle="Find and apply to research positions.">
       <form onSubmit={onSubmit} noValidate>
         <Stack spacing={2}>
           {error && <Alert severity="error">{error}</Alert>}
-          {info && <Alert severity="success">{info}</Alert>}
           <TextField
             label="Email"
             type="email"
@@ -76,7 +73,15 @@ function SignInForm() {
             helperText={errors.password?.message}
           />
           <Box sx={{ textAlign: 'right' }}>
-            <MuiLink component="button" type="button" variant="body2" onClick={onForgot}>
+            <MuiLink
+              component="button"
+              type="button"
+              variant="body2"
+              onClick={() => {
+                setError('');
+                setForgot(true);
+              }}
+            >
               Forgot password?
             </MuiLink>
           </Box>
