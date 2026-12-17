@@ -231,10 +231,10 @@ The old Firestore research data stays where it is. Nothing is migrated.
 ## Releasing changes later
 
 - **Web:** every push to `main` deploys to production on Vercel. Pull requests get preview builds, but previews have no API configured, so they're only for checking layout.
-- **API:** from the repo root, run
-  ```bash
-  gcloud run deploy research-board-api --source api --region us-east1
-  ```
+- **API:** deploys automatically. On a push to `main` that changes anything in `api/`, the CI workflow's `deploy-api` job runs after the API, web and end-to-end tests pass, then checks the health endpoint. To redeploy without a code change, use **Actions → CI → Run workflow** on `main`.
+  - GitHub signs in to Google with Workload Identity Federation (pool `github`, provider `research-board`). Google only accepts tokens from `courseconnect-team/research-board` on `main`, and no key is stored in GitHub.
+  - It deploys as `github-deployer@research-board-prod.iam.gserviceaccount.com`, which has Cloud Run Source Developer and may act as the API's account and the build account; nothing else (no database, no secrets).
+  - By hand, if ever needed: `gcloud run deploy research-board-api --source api --region us-east1 --project research-board-prod`.
   Environment variables and secrets carry over from the previous revision. On startup, Flyway applies any new `db/migration/V*__*.sql` files before serving traffic. Run instances wait their turn on a database lock, so a migration is never applied twice.
 - **Migrations are forward-only.** Never edit a migration that has been deployed; add a new `V<n>__...sql` instead. Before a risky migration, take a backup on demand:
   `gcloud sql backups create --instance=research-board-db`.

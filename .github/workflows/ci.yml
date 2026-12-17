@@ -4,8 +4,28 @@ on:
   push:
     branches: [main]
   pull_request:
+  # "Run workflow" on the Actions tab: test and redeploy the API from main.
+  workflow_dispatch:
+
+# One deploy at a time; a newer push waits for the running one to finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.filter.outputs.api }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            api:
+              - 'api/**'
+
   api:
     runs-on: ubuntu-latest
     defaults:
@@ -64,3 +84,43 @@ jobs:
         with:
           name: playwright-report
           path: web/playwright-report
+
+  # Deploys the API to Cloud Run after every test has passed, on pushes to
+  # main that change api/ (or a manual run). GitHub signs in to Google with
+  # Workload Identity Federation: no keys are stored here, and Google only
+  # accepts tokens from this repo's main branch. The github-deployer account
+  # can build and deploy this service and nothing else; env vars and secrets
+  # carry over from the running revision. See docs/launch.md.
+  deploy-api:
+    runs-on: ubuntu-latest
+    needs: [changes, api, web, e2e]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && needs.changes.outputs.api == 'true'))
+    environment:
+      name: production
+      url: https://research-board-api-11895226768.us-east1.run.app/actuator/health
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/11895226768/locations/global/workloadIdentityPools/github/providers/research-board
+          service_account: github-deployer@research-board-prod.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy research-board-api \
+            --project research-board-prod --region us-east1 \
+            --source api --quiet
+      - name: Check it's healthy
+        run: |
+          for i in $(seq 1 10); do
+            if curl -sf https://research-board-api-11895226768.us-east1.run.app/actuator/health; then exit 0; fi
+            sleep 10
+          done
+          echo "API is not healthy after deploy; roll back from the Cloud Run Revisions tab." >&2
+          exit 1
